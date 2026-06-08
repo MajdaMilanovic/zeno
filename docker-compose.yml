@@ -1,0 +1,47 @@
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: zenno-sql
+    environment:
+      - ACCEPT_EULA=Y
+      - SA_PASSWORD=YourStrong!Pass123
+    ports:
+      - "1433:1433"
+    volumes:
+      - sql_data:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "exit 0"]
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: zenno-rabbit
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  zenno-api:
+    build: ./Zenno.Api
+    container_name: zenno-api
+    depends_on:
+      - sqlserver
+      - rabbitmq
+    ports:
+      - "5000:8080"
+    environment:
+      - ConnectionStrings__DefaultConnection=Server=zenno-sql,1433;Database=ZennoDb;User Id=sa;Password=YourStrong!Pass123;TrustServerCertificate=True;
+      - RabbitMQ__Host=zenno-rabbit
+
+  zenno-worker:
+    build: ./Zenno.Worker
+    container_name: zenno-worker
+    depends_on:
+      - rabbitmq
+    environment:
+      - RabbitMQ__Host=zenno-rabbit
+volumes:
+  sql_data:
